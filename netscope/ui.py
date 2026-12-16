@@ -6,7 +6,7 @@ import os
 from collections import defaultdict
 from typing import Optional, Sequence
 
-from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
+from PySide6.QtCore import QPointF, QRectF, QSettings, Qt, QTimer
 from PySide6.QtGui import (QAction, QColor, QFont, QIcon, QPainter, QPainterPath,
                            QPen, QPixmap)
 from PySide6.QtWidgets import (QApplication, QComboBox, QFrame, QGridLayout, QHBoxLayout,
@@ -153,7 +153,8 @@ class NumItem(QTableWidgetItem):
 class MainWindow(QMainWindow):
     def __init__(self, monitor: Monitor, traffic: ProcessTraffic, have_tray: bool):
         super().__init__()
-        self._geometry = None
+        self._settings = QSettings("netscope", "netscope")
+        self._geometry = self._settings.value("geometry")  # None on first run
         self.mon, self.traffic, self.have_tray = monitor, traffic, have_tray
         self.setWindowTitle("NetScope")
         self.resize(900, 640)
@@ -318,6 +319,9 @@ class MainWindow(QMainWindow):
         self._refresh_processes()
         self._refresh_wifi(s)
         self._refresh_system()
+        # also saved as we go, so it survives a logout or kill with the window open
+        if self.isVisible() and not self.isMinimized():
+            self.remember_geometry()
 
     def _refresh_system(self) -> None:
         if not self.system_tab.isVisible() or self.isMinimized():
@@ -404,11 +408,17 @@ class MainWindow(QMainWindow):
 
     def hideEvent(self, e):
         if not e.spontaneous():  # hidden by us, not minimized by the window manager
-            self._geometry = self.saveGeometry()
+            self.remember_geometry()
         super().hideEvent(e)
 
+    def remember_geometry(self) -> None:
+        geometry = self.saveGeometry()
+        if geometry != self._geometry:
+            self._geometry = geometry
+            self._settings.setValue("geometry", geometry)
+
     def reopen(self) -> None:
-        """Show the window where it was last hidden."""
+        """Show the window where it was last, including in a previous run."""
         if self._geometry is not None:
             self.restoreGeometry(self._geometry)
         self.show()
@@ -506,11 +516,13 @@ class App:
             self.win.reopen()
 
     def quit(self) -> None:
+        if self.win.isVisible() and not self.win.isMinimized():
+            self.win.remember_geometry()
         self.mon.stop()
         self.win.traffic.close()
         self.qapp.quit()
 
     def run(self, start_hidden: bool = False) -> int:
         if not (start_hidden and self.have_tray):
-            self.win.show()
+            self.win.reopen()
         return self.qapp.exec()
