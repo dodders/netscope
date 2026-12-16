@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QFrame, QGridLayout, QHB
 from .monitor import (Monitor, State, band_of, fmt_bytes, fmt_rate, list_interfaces,
                       signal_quality, is_wireless)
 from .procnet import UNKNOWN, ProcessTraffic
+from .theme import THEMES, apply_theme, load_theme, save_theme
 
 DOWN = QColor("#2a9d8f")
 UP = QColor("#e76f51")
@@ -164,6 +165,12 @@ class MainWindow(QMainWindow):
         self.status = QLabel("")
         self.status.setStyleSheet("color: gray;")
         top.addWidget(self.status, 1)
+        top.addWidget(QLabel("Theme:"))
+        self.theme_box = QComboBox()
+        self.theme_box.addItems(THEMES)
+        self.theme_box.setCurrentText(load_theme())
+        self.theme_box.currentTextChanged.connect(self._theme_changed)
+        top.addWidget(self.theme_box)
         v.addLayout(top)
 
         tabs = QTabWidget()
@@ -251,6 +258,10 @@ class MainWindow(QMainWindow):
             self.traffic.close()
             self.traffic = ProcessTraffic(name)
             self.table.setRowCount(0)
+
+    def _theme_changed(self, name: str) -> None:
+        apply_theme(name)
+        save_theme(name)
 
     # ---- periodic refresh
     def refresh(self, s: State) -> None:
@@ -403,6 +414,7 @@ class App:
         self.qapp.setApplicationName("NetScope")
         self.qapp.setDesktopFileName("netscope")
         self.qapp.setQuitOnLastWindowClosed(False)
+        apply_theme(load_theme())
         self.mon = Monitor(iface)
         self.traffic = ProcessTraffic(self.mon.iface)
         self.have_tray = QSystemTrayIcon.isSystemTrayAvailable()
