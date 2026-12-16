@@ -10,18 +10,20 @@ Linux desktop network analyzer with a system-tray icon.
 ## Run
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-./scripts/grant-capture.sh        # once; lets the app sniff packets for per-process stats
+./scripts/grant-capture.sh        # once; builds and installs the capture helper (needs Rust and sudo)
 .venv/bin/python -m netscope      # add --hidden to start in the tray, -i wlan0 to pick an interface
 ```
 Without the capture permission everything works except the Processes tab (it tells you so).
 To add an app-menu icon: `./scripts/install-desktop.sh` (add `--autostart` to also launch it in the tray at login).
 
 ## How per-process bandwidth works
-Like `nethogs`: an `AF_PACKET` socket sniffs the interface, each packet's (proto, local ip, port) is
-matched against the kernel socket table (psutil) to find the owning PID. Needs `CAP_NET_RAW`;
-`CAP_SYS_PTRACE` is needed to attribute other users' processes. Limitations: very short-lived
-connections (gone before the next 1 s socket-table refresh) land in "(other users / unknown)";
-VPN/tunnel traffic is counted on whichever interface you select.
+Like `nethogs`: an `AF_PACKET` socket sniffs the interface and each packet's (proto, local ip, port) is
+matched against the kernel socket table in `/proc` to find the owning PID. This is done by
+`netscope-capture` (Rust, in `helper/`), the only part with extra privileges; the app itself has none.
+It needs `CAP_NET_RAW`, which it drops once the socket is open. `scripts/grant-capture.sh --all-users`
+also grants `CAP_SYS_PTRACE` to name other users' processes. Limitations: very short-lived
+connections can land in "(other users / unknown)"; VPN/tunnel traffic is counted on whichever
+interface you select. Re-run the script after changing the helper.
 
 ## Notes
 - GNOME has no tray by default: install the *AppIndicator and KStatusNotifierItem* extension. KDE, XFCE, Cinnamon, MATE work out of the box. Without a tray the app behaves as a normal window.

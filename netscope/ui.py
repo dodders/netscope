@@ -281,9 +281,9 @@ class MainWindow(QMainWindow):
 
     def _refresh_processes(self) -> None:
         if self.traffic.error:
-            msg = ("Packet capture needs permission, so per-process traffic is unavailable. "
-                   "Run <code>scripts/grant-capture.sh</code> once (or start with sudo)."
-                   if self.traffic.error == "no-permission"
+            msg = ("The capture helper is not set up, so per-process traffic is unavailable. "
+                   "Run <code>scripts/grant-capture.sh</code> once, then restart NetScope."
+                   if self.traffic.error in ("no-permission", "not-installed")
                    else f"Packet capture failed: {self.traffic.error}")
             self.proc_note.setText(msg)
             self.proc_note.setVisible(True)
