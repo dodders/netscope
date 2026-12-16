@@ -6,6 +6,7 @@ Linux desktop network analyzer with a system-tray icon.
 - **Overview**: download/upload, internet + router latency, jitter, packet loss, Wi-Fi signal/band/channel/link rate, 60 s graphs.
 - **Processes**: bandwidth per process (grouped by name, sortable), live and per-session totals.
 - **Wi-Fi**: nearby networks, channel, signal, and how many networks share each channel.
+- **System**: CPU, memory and swap use, with 60 s graphs (collected only while the tab is open).
 - **Theme**: System, Light or Dark (top right of the window), remembered between runs.
 
 ## Run

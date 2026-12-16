@@ -17,22 +17,27 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QFrame, QGridLayout, QHB
 from .monitor import (Monitor, State, band_of, fmt_bytes, fmt_rate, list_interfaces,
                       signal_quality, is_wireless)
 from .procnet import UNKNOWN, ProcessTraffic
+from .sysstat import SysStats
 from .theme import THEMES, apply_theme, load_theme, save_theme
 
 DOWN = QColor("#2a9d8f")
 UP = QColor("#e76f51")
 LAT = QColor("#6c8ebf")
+CPU = QColor("#8e6cbf")
+MEM = QColor("#d4a017")
+SWAP = QColor("#c0392b")
 
 
 # --------------------------------------------------------------------------- widgets
 class Graph(QWidget):
     """Tiny dependency-free line/area chart with auto-scaling."""
 
-    def __init__(self, series: Sequence[tuple[str, QColor]], fmt, min_max=1.0, parent=None):
+    def __init__(self, series: Sequence[tuple[str, QColor]], fmt, min_max=1.0, parent=None, fixed_max=None):
         super().__init__(parent)
         self.series = list(series)
         self.fmt = fmt
         self.min_max = min_max
+        self.fixed_max = fixed_max
         self.data: list[Sequence[Optional[float]]] = [[] for _ in series]
         self.setMinimumHeight(130)
 
@@ -58,7 +63,7 @@ class Graph(QWidget):
         left, top, right, bottom = 62, 8, 8, 20
         r = QRectF(left, top, self.width() - left - right, self.height() - top - bottom)
         vmax = max([self.min_max] + [v for s in self.data for v in s if v is not None])
-        vmax = self._nice(vmax * 1.1)
+        vmax = self.fixed_max or self._nice(vmax * 1.1)
 
         p.setFont(QFont(self.font().family(), 8))
         for i in range(5):
@@ -178,6 +183,7 @@ class MainWindow(QMainWindow):
         tabs.addTab(self._build_overview(), "Overview")
         tabs.addTab(self._build_processes(), "Processes")
         tabs.addTab(self._build_wifi(), "Wi-Fi")
+        tabs.addTab(self._build_system(), "System")
         self._fill_ifaces()
 
     # ---- tabs
@@ -244,6 +250,26 @@ class MainWindow(QMainWindow):
         v.addWidget(self.scan_table)
         return w
 
+    def _build_system(self) -> QWidget:
+        self.sys: Optional[SysStats] = None  # only exists while the tab is on screen
+        w = self.system_tab = QWidget()
+        v = QVBoxLayout(w)
+        cards = QHBoxLayout()
+        self.c_cpu, self.c_mem, self.c_swap = Card("CPU"), Card("Memory"), Card("Swap")
+        for c in (self.c_cpu, self.c_mem, self.c_swap):
+            cards.addWidget(c, 1)
+        v.addLayout(cards)
+
+        pct = lambda x: f"{x:.0f} %"
+        v.addWidget(QLabel("CPU (all cores)"))
+        self.g_cpu = Graph([("CPU", CPU)], pct, fixed_max=100)
+        v.addWidget(self.g_cpu, 1)
+        v.addWidget(QLabel("Memory  (<span style='color:#d4a017'>■</span> RAM  "
+                           "<span style='color:#c0392b'>■</span> swap)"))
+        self.g_mem = Graph([("RAM", MEM), ("Swap", SWAP)], pct, fixed_max=100)
+        v.addWidget(self.g_mem, 1)
+        return w
+
     # ---- interface selection
     def _fill_ifaces(self) -> None:
         self.iface_box.blockSignals(True)
@@ -291,6 +317,32 @@ class MainWindow(QMainWindow):
         self.g_lat.set_data(self.mon.hist_lat)
         self._refresh_processes()
         self._refresh_wifi(s)
+        self._refresh_system()
+
+    def _refresh_system(self) -> None:
+        if not self.system_tab.isVisible() or self.isMinimized():
+            if self.sys:  # drop the history so it can't resume with a hidden gap in it
+                self.sys = None
+                for c in (self.c_cpu, self.c_mem, self.c_swap):
+                    c.set("—")
+                self.g_cpu.set_data([])
+                self.g_mem.set_data([], [])
+            return
+        if self.sys is None:
+            self.sys = SysStats()  # baseline; CPU use needs two readings
+            return
+        y = self.sys
+        y.sample()
+        self.c_cpu.set(f"{y.cpu:.0f} %", f"load {y.load[0]:.2f}  ·  {y.cores} threads", CPU.name())
+        self.c_mem.set(f"{y.mem_pct:.0f} %",
+                       f"{fmt_bytes(y.mem_used)} of {fmt_bytes(y.mem_total)}", MEM.name())
+        if y.swap_total:
+            self.c_swap.set(f"{y.swap_pct:.0f} %",
+                            f"{fmt_bytes(y.swap_used)} of {fmt_bytes(y.swap_total)}")
+        else:
+            self.c_swap.set("—", "no swap")
+        self.g_cpu.set_data(y.hist_cpu)
+        self.g_mem.set_data(y.hist_mem, y.hist_swap)
 
     def _refresh_processes(self) -> None:
         if self.traffic.error:
