@@ -1,4 +1,4 @@
-"""Qt UI: tray icon + main window (Overview / Processes / Wi-Fi)."""
+"""Qt UI: tray icon + main window (Overview / Processes / Wi-Fi / System / Temperature)."""
 from __future__ import annotations
 
 import math
@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QFrame, QGridLayout, QHB
 from .monitor import (Monitor, State, band_of, fmt_bytes, fmt_rate, list_interfaces,
                       signal_quality, is_wireless)
 from .procnet import UNKNOWN, ProcessTraffic
+from .sensors import Sensors
 from .sysstat import SysStats
 from .theme import THEMES, apply_theme, load_theme, save_theme
 
@@ -26,6 +27,8 @@ LAT = QColor("#6c8ebf")
 CPU = QColor("#8e6cbf")
 MEM = QColor("#d4a017")
 SWAP = QColor("#c0392b")
+TEMP = QColor("#e9724c")
+FAN = QColor("#3a86c8")
 
 
 # --------------------------------------------------------------------------- widgets
@@ -185,6 +188,7 @@ class MainWindow(QMainWindow):
         tabs.addTab(self._build_processes(), "Processes")
         tabs.addTab(self._build_wifi(), "Wi-Fi")
         tabs.addTab(self._build_system(), "System")
+        tabs.addTab(self._build_temperature(), "Temperature")
         self._fill_ifaces()
 
     # ---- tabs
@@ -271,6 +275,32 @@ class MainWindow(QMainWindow):
         v.addWidget(self.g_mem, 1)
         return w
 
+    def _build_temperature(self) -> QWidget:
+        self.sensors: Optional[Sensors] = None  # only exists while the tab is on screen
+        w = self.temp_tab = QWidget()
+        v = QVBoxLayout(w)
+        cards = QHBoxLayout()
+        self.c_temp, self.c_core, self.c_fan = Card("CPU temperature"), Card("Hottest core"), Card("Fan")
+        for c in (self.c_temp, self.c_core, self.c_fan):
+            cards.addWidget(c, 1)
+        v.addLayout(cards)
+        self.core_list = QLabel("")
+        self.core_list.setStyleSheet("color: gray;")
+        self.core_list.setWordWrap(True)
+        v.addWidget(self.core_list)
+
+        v.addWidget(QLabel("CPU temperature"))
+        self.g_temp = Graph([("CPU", TEMP)], lambda x: f"{x:.0f} °C", fixed_max=100)
+        v.addWidget(self.g_temp, 1)
+        self.fan_label = QLabel("Fan speed")
+        v.addWidget(self.fan_label)
+        self.g_fan = Graph([("Fan", FAN)], lambda x: f"{x:.0f} rpm", min_max=1000)
+        v.addWidget(self.g_fan, 1)
+        self.fan_label.setVisible(False)  # shown once a fan sensor is found
+        self.g_fan.setVisible(False)
+        v.addStretch()
+        return w
+
     # ---- interface selection
     def _fill_ifaces(self) -> None:
         self.iface_box.blockSignals(True)
@@ -319,6 +349,7 @@ class MainWindow(QMainWindow):
         self._refresh_processes()
         self._refresh_wifi(s)
         self._refresh_system()
+        self._refresh_temperature()
         # also saved as we go, so it survives a logout or kill with the window open
         if self.isVisible() and not self.isMinimized():
             self.remember_geometry()
@@ -347,6 +378,40 @@ class MainWindow(QMainWindow):
             self.c_swap.set("—", "no swap")
         self.g_cpu.set_data(y.hist_cpu)
         self.g_mem.set_data(y.hist_mem, y.hist_swap)
+
+    def _refresh_temperature(self) -> None:
+        if not self.temp_tab.isVisible() or self.isMinimized():
+            if self.sensors:  # as on the System tab, don't resume with a hidden gap
+                self.sensors = None
+                for c in (self.c_temp, self.c_core, self.c_fan):
+                    c.set("—")
+                self.core_list.setText("")
+                self.g_temp.set_data([])
+                self.g_fan.set_data([])
+            return
+        if self.sensors is None:
+            self.sensors = Sensors()
+        t = self.sensors
+        t.sample()
+        if t.cpu is None:
+            self.c_temp.set("—", "no CPU sensor found")
+        else:
+            self.c_temp.set(f"{t.cpu:.0f} °C", "", _temp_color(t.cpu))
+        if t.cores:
+            label, hottest = max(t.cores, key=lambda c: c[1])
+            self.c_core.set(f"{hottest:.0f} °C", label, _temp_color(hottest))
+        else:
+            self.c_core.set("—", "no per-core sensors")
+        self.core_list.setText("   ·   ".join(f"{label}: {v:.0f} °C" for label, v in t.cores))
+        if t.fans:
+            self.c_fan.set(f"{max(rpm for _, rpm in t.fans)} rpm",
+                           "  ·  ".join(f"{label}: {rpm}" for label, rpm in t.fans))
+        else:
+            self.c_fan.set("—", "not reported by this computer")
+        self.fan_label.setVisible(bool(t.fans))
+        self.g_fan.setVisible(bool(t.fans))
+        self.g_temp.set_data(t.hist_temp)
+        self.g_fan.set_data(t.hist_fan)
 
     def _refresh_processes(self) -> None:
         if self.traffic.error:
@@ -436,6 +501,10 @@ class MainWindow(QMainWindow):
 
 def _ms(v: Optional[float]) -> str:
     return "—" if v is None else f"{v:.1f} ms"
+
+
+def _temp_color(v: float) -> str:
+    return "#2a9d8f" if v < 70 else ("#e9a23b" if v < 85 else "#c0392b")
 
 
 def _lat_color(v: Optional[float], good: float = 40, bad: float = 120) -> Optional[str]:

@@ -7,6 +7,7 @@ Linux desktop network analyzer with a system-tray icon.
 - **Processes**: bandwidth per process (grouped by name, sortable), live and per-session totals.
 - **Wi-Fi**: nearby networks, channel, signal, and how many networks share each channel.
 - **System**: CPU, memory and swap use, with 60 s graphs (collected only while the tab is open).
+- **Temperature**: CPU and per-core temperature with a 60 s graph, plus fan speed where the kernel reports it (many mini PCs don't). Collected only while the tab is open.
 - **Theme**: System, Light or Dark (top right of the window), remembered between runs.
 
 ## Run
