@@ -382,6 +382,7 @@ class App:
     def __init__(self, iface: Optional[str] = None):
         self.qapp = QApplication.instance() or QApplication([])
         self.qapp.setApplicationName("NetScope")
+        self.qapp.setDesktopFileName("netscope")
         self.qapp.setQuitOnLastWindowClosed(False)
         self.mon = Monitor(iface)
         self.traffic = ProcessTraffic(self.mon.iface)

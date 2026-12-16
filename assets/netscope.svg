@@ -1,7 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#1f2933"/>
-  <rect x="14" y="10" width="14" height="44" rx="4" fill="#ffffff" fill-opacity=".15"/>
-  <rect x="36" y="10" width="14" height="44" rx="4" fill="#ffffff" fill-opacity=".15"/>
-  <rect x="14" y="26" width="14" height="28" rx="4" fill="#2a9d8f"/>
-  <rect x="36" y="38" width="14" height="16" rx="4" fill="#e76f51"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#34475a"/>
+      <stop offset="1" stop-color="#141c26"/>
+    </linearGradient>
+    <radialGradient id="screen" cx=".5" cy=".4" r=".65">
+      <stop offset="0" stop-color="#17414a"/>
+      <stop offset="1" stop-color="#08171d"/>
+    </radialGradient>
+    <linearGradient id="trace" gradientUnits="userSpaceOnUse" x1="20" y1="0" x2="108" y2="0">
+      <stop offset=".3" stop-color="#3fe0c8"/>
+      <stop offset=".75" stop-color="#ff8a66"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#tile)"/>
+  <circle cx="64" cy="64" r="48" fill="url(#screen)" stroke="#d5e2ea" stroke-width="6"/>
+  <g fill="none" stroke="#6fd6c8" stroke-opacity=".2" stroke-width="2">
+    <circle cx="64" cy="64" r="30"/>
+    <path d="M64 20V108M20 64H108"/>
+  </g>
+  <path d="M22 66H40L51 40L66 92L78 52L86 66H106" fill="none" stroke="url(#trace)"
+        stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
