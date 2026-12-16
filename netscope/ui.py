@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+import os
 from collections import defaultdict
 from typing import Optional, Sequence
 
@@ -146,6 +147,7 @@ class NumItem(QTableWidgetItem):
 class MainWindow(QMainWindow):
     def __init__(self, monitor: Monitor, traffic: ProcessTraffic, have_tray: bool):
         super().__init__()
+        self._geometry = None
         self.mon, self.traffic, self.have_tray = monitor, traffic, have_tray
         self.setWindowTitle("NetScope")
         self.resize(900, 640)
@@ -337,6 +339,19 @@ class MainWindow(QMainWindow):
                     it.setFont(f)
                 self.scan_table.setItem(i, j, it)
 
+    def hideEvent(self, e):
+        if not e.spontaneous():  # hidden by us, not minimized by the window manager
+            self._geometry = self.saveGeometry()
+        super().hideEvent(e)
+
+    def reopen(self) -> None:
+        """Show the window where it was last hidden."""
+        if self._geometry is not None:
+            self.restoreGeometry(self._geometry)
+        self.show()
+        self.raise_()
+        self.activateWindow()
+
     def closeEvent(self, e):
         if self.have_tray:
             e.ignore()
@@ -380,6 +395,10 @@ def make_tray_icon(down: float, up: float) -> QIcon:
 
 class App:
     def __init__(self, iface: Optional[str] = None):
+        # Wayland doesn't let apps position their windows, so prefer XWayland to be able
+        # to reopen where we were. Falls back to Wayland if the xcb plugin can't load.
+        if os.environ.get("WAYLAND_DISPLAY") and os.environ.get("DISPLAY"):
+            os.environ.setdefault("QT_QPA_PLATFORM", "xcb;wayland")
         self.qapp = QApplication.instance() or QApplication([])
         self.qapp.setApplicationName("NetScope")
         self.qapp.setDesktopFileName("netscope")
@@ -420,9 +439,7 @@ class App:
         if self.win.isVisible():
             self.win.hide()
         else:
-            self.win.show()
-            self.win.raise_()
-            self.win.activateWindow()
+            self.win.reopen()
 
     def quit(self) -> None:
         self.mon.stop()

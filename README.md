@@ -10,6 +10,7 @@ Linux desktop network analyzer with a system-tray icon.
 ## Run
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+sudo apt install libxcb-cursor0   # Wayland only: lets the window reopen where you left it
 ./scripts/grant-capture.sh        # once; builds and installs the capture helper (needs Rust and sudo)
 .venv/bin/python -m netscope      # add --hidden to start in the tray, -i wlan0 to pick an interface
 ```
@@ -26,5 +27,6 @@ connections can land in "(other users / unknown)"; VPN/tunnel traffic is counted
 interface you select. Re-run the script after changing the helper.
 
 ## Notes
+- The window reopens where you left it. On Wayland this needs XWayland and `sudo apt install libxcb-cursor0`; without it the compositor picks the position.
 - GNOME has no tray by default: install the *AppIndicator and KStatusNotifierItem* extension. KDE, XFCE, Cinnamon, MATE work out of the box. Without a tray the app behaves as a normal window.
 - Wi-Fi details use `iw`; nearby-network scan uses `nmcli`; ping uses `ping` (falls back to TCP timing).
